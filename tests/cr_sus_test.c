@@ -170,6 +170,7 @@ int main(void)
         before = cr_out_notes;
         for (i = 0; i < 400; i++) cr_tick(&cr, t += 5);   /* 2 s */
         CHECK(cr_out_notes > before + 3, "pedal down, keys up: the arp keeps playing (%u new notes)", cr_out_notes - before);
+        CHECK(ngated(c) <= 1u, "pedal down, arp: its steps are not held into a pad (%u voices gated)", ngated(c));
         midi_event(0xB0u, 0, 64, 0);
         CHECK(!cr.sticky, "pedal up: latch back off");
         for (i = 0; i < 20; i++) cr_tick(&cr, t += 5);
