@@ -137,6 +137,9 @@ t logged_last cr_p5rows_test
 # Options > MIDI CC. ./build/host/cr_cc_test --map prints the manual's tables
 par_build cc -std=gnu11 -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/cr_cc_test tests/cr_cc_test.c -lm
 t logged_last cr_cc_test
+# the FM-1's MIDI CC 64 holding the keys' notes (cr_out.c cr_ext_sus)
+par_build cc -std=c99 -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/cr_sus_test tests/cr_sus_test.c -lm
+t ./build/host/cr_sus_test
 # a host's readouts (rd1, firmware/src/rfm1_ext.h) with FM1_HOST_EXT as an .rfm1 defines it: OPT + PRESETS / ALGORITHM
 # pushes the engine under the cursor at every detent, OPT's release the sound picked
 par_build cc -std=gnu11 -O1 -w -Ibuild/gen -Ifirmware/src -Itests -DFM1_HOST_EXT -o build/host/cr_readout_test tests/cr_readout_test.c -lm
