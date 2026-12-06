@@ -150,6 +150,43 @@ int main(void)
     cr_cb_note_off(0, CR_STREAM_MAIN, 65);
     midi_event(0xB0u, 0, 121, 0);
     CHECK(!cr_smk_sus_on && !ngated(c), "CC 121: pedal up, held notes end");
+
+    /* the arpeggiator: with CC 64 down, the arp runs on after the keys are let go (the engine latches) */
+    {
+        static uint32_t ons;
+        uint32_t t = 0, before, i;
+        cr_init(&cr, &CR_OUT);
+        cr_set_tempo(&cr, 120);
+        cr_set_perform_mode(&cr, CR_PM_ARP);
+        cr_set_perform(&cr, 1);
+        cr_tick(&cr, t);
+        cr_mod(&cr, CR_MOD_MAJ, 1);
+        cr_key(&cr, 60, 100, 1);
+        for (i = 0; i < 200; i++) cr_tick(&cr, t += 5);
+        midi_event(0xB0u, 0, 64, 127);
+        CHECK(cr.sticky, "pedal down: the engine latches");
+        cr_key(&cr, 60, 100, 0);
+        cr_mod(&cr, CR_MOD_MAJ, 0);
+        before = cr_out_notes;
+        for (i = 0; i < 400; i++) cr_tick(&cr, t += 5);   /* 2 s */
+        CHECK(cr_out_notes > before + 3, "pedal down, keys up: the arp keeps playing (%u new notes)", cr_out_notes - before);
+        midi_event(0xB0u, 0, 64, 0);
+        CHECK(!cr.sticky, "pedal up: latch back off");
+        for (i = 0; i < 20; i++) cr_tick(&cr, t += 5);
+        before = cr_out_notes;
+        for (i = 0; i < 400; i++) cr_tick(&cr, t += 5);
+        CHECK(cr_out_notes == before && !ngated(c), "pedal up: the arp stops (%u notes, %u held)", cr_out_notes - before, ngated(c));
+        /* the UI's LATCH stays on through a pedal */
+        {
+            cr_ev_in_t e = {0};
+            e.op = CRE_STICKY; e.v = 1; cr_apply(&e);
+            midi_event(0xB0u, 0, 64, 127); midi_event(0xB0u, 0, 64, 0);
+            CHECK(cr.sticky, "UI LATCH on: still latched after the pedal");
+            e.v = 0; cr_apply(&e);
+            CHECK(!cr.sticky, "UI LATCH off");
+        }
+        (void)ons;
+    }
     printf("cr_sus_test: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
