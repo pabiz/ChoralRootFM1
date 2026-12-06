@@ -2225,6 +2225,10 @@ the same. The bass's notes are wherever its Behaviour and Register put them ([Ba
 | CC 7 | the part's level |
 | CC 91, 93, 94 | the part's reverb, chorus and delay sends (they stay until changed: a program change does not reset them), quietly, with no popup: controller value 127 is 100 % |
 | CC 64, pitch bend, CC 1, aftertouch | sustain, bend, and the modulation sources of the engines that use them |
+
+CC 64 down on the MIDI Perform or the MIDI Bass channel also holds what the FM-1's own keys play (the chord, the
+single notes and the bass), as the SMK-37's pedal jack does; when it is up on both channels the held notes end. A
+key still down then keeps sounding until you let it go.
 | CC 10, 92, 16 to 63, 71 to 77, 79, 80 to 90, 102 to 113 | with Options > MIDI CC In (the default): the sound's parameters, below |
 | start, continue, stop | with MIDI Clock set to Out or In: as the LOOP (PLAY) button; start also restarts the Arp / Pattern from its first step |
 | clock | with MIDI Clock set to In: the tempo follows it |
