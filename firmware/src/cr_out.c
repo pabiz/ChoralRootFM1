@@ -359,6 +359,24 @@ static void cr_smk_unhold(uint32_t s, uint32_t note)   /* the held note's part n
 }
 #endif
 
+/* the stream's notes come from a performance mode (Arp, Pattern, Strum ..): under the FM-1's MIDI CC 64 the engine's
+ * latch keeps it running (cr_ext_sus), its own steps end as they always do: held, every step would ring on as a pad */
+static int cr_stream_performs(uint32_t s)
+{
+#if BOARD_SMK37
+    (void)s;
+    return 0;                                    /* (the SMK-37's pedal jack: as before) */
+#else
+    if (!cr.perform_on)
+        return 0;
+    if (s == CR_STREAM_MAIN)
+        return cr.perf_parts & 1u;
+    if (s == CR_STREAM_BASS)
+        return (cr.perf_parts & 2u) || (cr.bfollow && (cr.perf_parts & 1u));
+    return 0;
+#endif
+}
+
 static void cr_cb_note_on(void *ud, cr_stream_t s, uint8_t note, uint8_t vel)
 {
     uint32_t p = cr_route.part[s], old;
@@ -400,7 +418,7 @@ static void cr_cb_note_off(void *ud, cr_stream_t s, uint8_t note)
     (void)ud;
     note &= 0x7Fu;
 #if 1   /* every board: the SMK-37's pedal jack, the FM-1's MIDI CC 64 (cr_ext_sus) */
-    if (CR_OPART(s, note) && cr_smk_sus_on)
+    if (CR_OPART(s, note) && cr_smk_sus_on && !cr_stream_performs(s))
         cr_smk_held[s][note >> 3] |= (uint8_t)(1u << (note & 7u));   /* the pedal holds it: the part's note-off waits */
     else
 #endif
