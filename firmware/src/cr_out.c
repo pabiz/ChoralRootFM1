@@ -56,6 +56,8 @@ static uint8_t cr_smk_sus_on;                    /* FM-1: CC 64 down on the MIDI
                                                   * the notes of the FM-1's own keys (cr_ext_sus), as the SMK-37's pedal
                                                   * jack does */
 #define CR_MPEDAL(c) ((c)->pedal)
+static uint8_t cr_ui_sticky;                     /* LATCH as the UI set it (CRE_STICKY): while CC 64 holds, the engine
+                                                  * latches too (an arpeggio or pattern runs on), back to this at pedal up */
 static void cr_ext_sus(void);
 #endif
 typedef struct {
@@ -452,6 +454,7 @@ static void cr_ext_sus(void)
     if (on == cr_smk_sus_on)
         return;
     cr_smk_sus_on = (uint8_t)on;
+    cr_set_sticky(&cr, on || cr_ui_sticky);      /* the engine latches while held: a performance mode runs on */
     if (!on)
         for (s = 0; s < CR_NSTREAM; s++)
             for (n = 0; n < 128u; n++)
@@ -696,7 +699,11 @@ static void cr_apply(const cr_ev_in_t *e)
     case CRE_PERFORM_PART: cr_set_perform_part(&cr, e->a, e->v); break;
     case CRE_PERFORM_FOLLOW: cr_set_perform_follow(&cr, e->v); break;
     case CRE_PARAM: cr_set_param_ex(&cr, e->a >> 4, (cr_pmode_t)(e->a & 15u), (cr_eparam_t)e->b, e->v); break;
+#if BOARD_SMK37
     case CRE_STICKY: cr_set_sticky(&cr, e->v); break;
+#else
+    case CRE_STICKY: cr_ui_sticky = e->v != 0; cr_set_sticky(&cr, e->v || cr_smk_sus_on); break;
+#endif
     case CRE_TEMPO: cr_set_tempo(&cr, e->v); cr_out_bpm = (uint16_t)e->v; break;
     case CRE_STREAM: cr_set_stream(&cr, (cr_stream_t)e->a, e->v); break;
     case CRE_SINGLE: cr_set_single_notes(&cr, (cr_single_t)e->a, e->v); break;
