@@ -1,11 +1,22 @@
-# Build the FM-1 package (build/choralroot.fwsc) on GitHub: Actions tab > build-fm1 > Run workflow,
-# then download the artifact "choralroot-fwsc" from the finished run.
+# Build the patched FM-1 firmware (ChoralRoot 0.46-hold: MIDI CC 64 also holds the FM-1's own keys) and publish
+# ChoralRoot's own web installer for it on this fork's GitHub Pages. The installer writes the app AND both resource
+# regions (fonts, factory presets) and keeps the FM-1's data, as the official one does.
+#   Actions tab > build-fm1 > Run workflow; the installer: https://<user>.github.io/ChoralRootFM1/webapp/installer/
 name: build-fm1
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/build-fm1.yml", "firmware/**"]
+    paths: [".github/workflows/build-fm1.yml", "firmware/**", "web/**"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: build-fm1
+  cancel-in-progress: false
+env:
+  CR_VERSION: "0.46-hold"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,8 +25,21 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libraqm0 xz-utils
       - run: pip3 install Pillow fonttools
       - run: sh tools/get_toolchain.sh
-      - run: ./build.sh
+      - run: ./build.sh --release "$CR_VERSION"
+      - run: python3 web/make_site.py "build/choralroot-$CR_VERSION.fwsc" "$CR_VERSION" _site
       - uses: actions/upload-artifact@v4
         with:
           name: choralroot-fwsc
-          path: build/*.fwsc
+          path: build/choralroot-*.fwsc
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}webapp/installer/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
