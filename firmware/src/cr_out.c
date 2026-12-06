@@ -52,7 +52,11 @@ static uint8_t cr_smk_sus_on;                    /* the SMK-37's pedal jack hold
                                                   * MIDI notes too, as their channel's CC 64 does (either holds them) */
 #define CR_MPEDAL(c) ((c)->pedal || cr_smk_sus_on)
 #else
+static uint8_t cr_smk_sus_on;                    /* FM-1: CC 64 down on the MIDI Perform or MIDI Bass channel also holds
+                                                  * the notes of the FM-1's own keys (cr_ext_sus), as the SMK-37's pedal
+                                                  * jack does */
 #define CR_MPEDAL(c) ((c)->pedal)
+static void cr_ext_sus(void);
 #endif
 typedef struct {
     int16_t bend;                                /* signed 14-bit, 0 = centre */
@@ -120,6 +124,9 @@ static void cr_mcontrol(uint32_t p, uint32_t cc, uint32_t v)
             c->pedal = 1;
         else
             cr_mpedal_up(p);
+#if !BOARD_SMK37
+        cr_ext_sus();
+#endif
         break;
     case 120:                                    /* all sound off: ignores the pedal */
         trk_all_off(t);
@@ -133,6 +140,9 @@ static void cr_mcontrol(uint32_t p, uint32_t cc, uint32_t v)
         c->rpn_msb = c->rpn_lsb = 127;
         cr_mbend(p);
         cr_mpedal_up(p);
+#if !BOARD_SMK37
+        cr_ext_sus();
+#endif
         break;
     case 123:                                    /* all notes off: normal releases, the pedal honoured */
         for (n = 0; n < 128u; n++)
@@ -328,7 +338,7 @@ static void cr_tr_end(uint32_t p)                /* a note of part p ended */
         cr_tr_n[p]--;
 }
 
-#if BOARD_SMK37
+#if 1   /* every board: the SMK-37's pedal jack, the FM-1's MIDI CC 64 (cr_ext_sus) */
 /* SMK-37, the pedal jack's sustain (cr_ui.c cr_smk_pedal): a stream's note let go while it is down keeps sounding on
  * its part (its part's note-off waits, CR_OPART kept: the transposition's count with it) and is marked here; its MIDI
  * note-off goes out at once (the channel has CC 64). The pedal up ends every marked note; the note struck again ends
@@ -352,7 +362,7 @@ static void cr_cb_note_on(void *ud, cr_stream_t s, uint8_t note, uint8_t vel)
     uint32_t p = cr_route.part[s], old;
     (void)ud;
     note &= 0x7Fu;
-#if BOARD_SMK37
+#if 1   /* every board: the SMK-37's pedal jack, the FM-1's MIDI CC 64 (cr_ext_sus) */
     if (CR_HELD(s, note))
         cr_smk_unhold(s, note);                  /* (struck again under the pedal: the held one ends) */
 #endif
@@ -387,7 +397,7 @@ static void cr_cb_note_off(void *ud, cr_stream_t s, uint8_t note)
 {
     (void)ud;
     note &= 0x7Fu;
-#if BOARD_SMK37
+#if 1   /* every board: the SMK-37's pedal jack, the FM-1's MIDI CC 64 (cr_ext_sus) */
     if (CR_OPART(s, note) && cr_smk_sus_on)
         cr_smk_held[s][note >> 3] |= (uint8_t)(1u << (note & 7u));   /* the pedal holds it: the part's note-off waits */
     else
@@ -418,7 +428,7 @@ static void cr_cb_all_off(void *ud, cr_stream_t s)
             cr_midi(0xB0u | (CR_OCH(s, n) - 1u), 123, 0);
         cr_ono[s][n] = 0;
     }
-#if BOARD_SMK37
+#if 1   /* every board: the SMK-37's pedal jack, the FM-1's MIDI CC 64 (cr_ext_sus) */
     memset(cr_smk_held[s], 0, sizeof cr_smk_held[s]);   /* (the held notes went with the part's) */
 #endif
     if (p < NPART)
@@ -432,6 +442,23 @@ static void cr_cb_gesture(void *ud, uint32_t gid, int16_t root, uint8_t q, uint8
     (void)ud;
     cr_loop_gesture(&crl, gid, root, q, ext, vel, on);
 }
+
+#if !BOARD_SMK37
+/* FM-1: CC 64 on the MIDI Perform or MIDI Bass channel (cr_mcontrol) holds the streams' notes too, the FM-1's own keys
+ * included, as the SMK-37's pedal jack does: down on either channel holds, up on both lets every held note go */
+static void cr_ext_sus(void)
+{
+    uint32_t on = cr_mchan(0)->pedal || cr_mchan(1)->pedal, s, n;
+    if (on == cr_smk_sus_on)
+        return;
+    cr_smk_sus_on = (uint8_t)on;
+    if (!on)
+        for (s = 0; s < CR_NSTREAM; s++)
+            for (n = 0; n < 128u; n++)
+                if (CR_HELD(s, n))
+                    cr_smk_unhold(s, n);
+}
+#endif
 
 static const cr_out_t CR_OUT = {cr_cb_note_on, cr_cb_note_off, cr_cb_all_off, 0, cr_cb_gesture};
 
