@@ -1,0 +1,21 @@
+# Build the FM-1 package (build/choralroot.fwsc) on GitHub: Actions tab > build-fm1 > Run workflow,
+# then download the artifact "choralroot-fwsc" from the finished run.
+name: build-fm1
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/build-fm1.yml", "firmware/**"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libraqm0 xz-utils
+      - run: pip3 install Pillow fonttools
+      - run: sh tools/get_toolchain.sh
+      - run: ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: choralroot-fwsc
+          path: build/*.fwsc
