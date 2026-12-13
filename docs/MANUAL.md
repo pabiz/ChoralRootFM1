@@ -98,10 +98,13 @@ to KNOB 4 turn the four cells under the name, and the root keys still play so yo
 change. **OCT-** closes the layer (so do OCT+, HOME, and holding FX again). All the layer buttons work this way: a tap is the button's on / off,
 a hold opens its layer. [Layers](#5-layers) has the rules.
 
-**Change the sound.** Turn PRESETS: the next sound of the same engine loads at once, and the screen shows its place:
+**Change the sound.** Turn PRESETS: the next sound loads at once, and the screen shows its place:
 the engine in orange (`FM6`), the number big (`02`), the name (`FM BELL`), a stripe for every preset of the engine,
 and `Hold OPT to change engine`. To change the engine, hold **OPT** (printed GLO) and turn PRESETS: the engines pass by
 (FM6, FM TONE, VA, CZ-1, P5, WHEEL and, from 0.24-beta2, GRAIN). Let go of OPT and the engine you stopped on is loaded.
+(0.46-banks) PRESETS also goes on into the next engine by itself: past an engine's last preset comes the next engine's
+first, before its first the previous engine's last, and after GRAIN FM6 again. `00 INIT` is not on the way (the sound
+editor's browser still has it).
 
 **Add the bass.** Tap **BASS** (printed ENV). A bass note now plays under every chord, and `Bass` shows at the top
 right. ALGORITHM changes the bass sound. Tap BASS again to switch it off.
@@ -1529,7 +1532,11 @@ Every engine has one list, its **pool**:
 
 <img src="manual/sound-popup.png" width="240" alt="The sound read-out: FM6 in orange over 02, FM BELL, two of the 25 stripes lit, Hold OPT to change engine">
 
-**PRESETS** turns through the pool of the chord sound's engine and wraps round. The read-out is the engine's name
+**PRESETS** turns through the pool of the chord sound's engine and, past its ends, on into the next or the previous
+engine (0.46-banks): after the last preset the next engine's first, before the first the previous engine's last, in the
+order of the OPT + PRESETS picker, round after the last engine. `00 INIT` and an engine with no preset are not on the
+way; the engine left keeps its place for OPT + PRESETS. With the filter on (below) and chord favourites in any engine,
+only the engines that have some are on the way, and in each its favourites. The read-out is the engine's name
 in orange, the place big under it, and the sound's name. The stripes are the presets of the pool (`00 INIT` is not
 one): none is lit on INIT, all of them on the last preset, so they show how many there are and where you are. A
 small square after the name marks a factory preset you have saved over. The bottom line says how to get to another
