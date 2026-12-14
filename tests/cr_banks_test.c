@@ -175,6 +175,50 @@ int main(void)
         crf_dirty = 0;
     }
 
+    /* the bass part: ALGORITHM on through the engines, OFF once round */
+    {
+        uint32_t lastb = eng_at(-1);
+        cs.bass_on = 1;
+        cu_pool_load(1, eng_at(0), pool_count(eng_at(0)) - 1u);
+        cs.bass_sound = (uint16_t)(cu_part_pos(1) + 1u);
+        cu_knob(EN_ALGO, +1);
+        OK(trk[CR_PART_BASS].eng_req % NENGINES == eng_at(1) && cu_part_pos(1) == 1u && cs.bass_sound == 2u && cs.bass_on,
+           "ALGORITHM past %s's last: %s 01", ENGINES[eng_at(0)]->name, ENGINES[eng_at(1)]->name);
+        cu_knob(EN_ALGO, -1);
+        OK(trk[CR_PART_BASS].eng_req % NENGINES == eng_at(0) && cu_part_pos(1) == pool_count(eng_at(0)) - 1u,
+           "ALGORITHM -1 from %s 01: %s's last", ENGINES[eng_at(1)]->name, ENGINES[eng_at(0)]->name);
+        cu_pool_load(1, eng_at(0), 1);
+        cs.bass_sound = 2;
+        cu_knob(EN_ALGO, -1);
+        bad = cs.bass_sound != 0u;
+        cu_knob(EN_ALGO, -1);
+        OK(!bad && trk[CR_PART_BASS].eng_req % NENGINES == lastb && cu_part_pos(1) == pool_count(lastb) - 1u && cs.bass_sound,
+           "ALGORITHM -1 from the first engine's 01: OFF; -1 again: the last engine (%s), its last", ENGINES[lastb]->name);
+        cu_knob(EN_ALGO, +1);
+        bad = cs.bass_sound != 0u;
+        cu_knob(EN_ALGO, +1);
+        OK(!bad && trk[CR_PART_BASS].eng_req % NENGINES == eng_at(0) && cu_part_pos(1) == 1u,
+           "ALGORITHM +1 from the last engine's last: OFF; +1: the first engine's 01");
+        cu_knob(EN_ALGO, +1);
+        OK(trk[CR_PART_BASS].eng_req % NENGINES == eng_at(0) && cu_part_pos(1) == 2u, "inside the bass engine: 01 -> 02");
+        /* the BASS layer's SOUND (wrap 0): stops at the ends, OFF the low one */
+        cu_sound_turn(1, -5, 0);
+        bad = cs.bass_sound != 0u;
+        cu_sound_turn(1, -1, 0);
+        bad |= cs.bass_sound != 0u;
+        cu_pool_load(1, lastb, pool_count(lastb) - 1u);
+        cs.bass_sound = (uint16_t)(cu_part_pos(1) + 1u);
+        cu_sound_turn(1, +2, 0);
+        bad |= trk[CR_PART_BASS].eng_req % NENGINES != lastb || cu_part_pos(1) != pool_count(lastb) - 1u;
+        cu_sound_turn(1, -1, 0);
+        bad |= cu_part_pos(1) != pool_count(lastb) - 2u;
+        cu_pool_load(1, eng_at(1), pool_count(eng_at(1)) - 1u);
+        cs.bass_sound = (uint16_t)(cu_part_pos(1) + 1u);
+        cu_sound_turn(1, +1, 0);
+        OK(!bad && trk[CR_PART_BASS].eng_req % NENGINES == eng_at(2) && cu_part_pos(1) == 1u,
+           "BASS layer SOUND: down to OFF and stays; the last engine's last stays; across engines in between");
+    }
+
     printf("cr_banks_test: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

@@ -1,5 +1,5 @@
-# Build the patched FM-1 firmware (ChoralRoot 0.46-banks: MIDI CC 64 also holds the FM-1's own keys; PRESETS scrolls on
-# through the engines) and publish
+# Build the patched FM-1 firmware (ChoralRoot 0.46-banks2: MIDI CC 64 also holds the FM-1's own keys; PRESETS and
+# ALGORITHM scroll on through the engines) and publish
 # ChoralRoot's own web installer for it on this fork's GitHub Pages. The installer writes the app AND both resource
 # regions (fonts, factory presets) and keeps the FM-1's data, as the official one does.
 #   Actions tab > build-fm1 > Run workflow; the installer: https://<user>.github.io/ChoralRootFM1/webapp/installer/
@@ -17,7 +17,7 @@ concurrency:
   group: build-fm1
   cancel-in-progress: false
 env:
-  CR_VERSION: "0.46-banks"
+  CR_VERSION: "0.46-banks2"
 jobs:
   build:
     runs-on: ubuntu-latest

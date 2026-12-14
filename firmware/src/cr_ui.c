@@ -1209,6 +1209,7 @@ static void cu_sound_go(uint32_t pos)             /* PRESETS: position pos of th
     cu_list_load(0, pos % n);
     cu_sends_to_fx();
 }
+static void cu_sound_turn(uint32_t part, int32_t s, int wrap);   /* (pabiz: below, by the engine picker) */
 static void cu_bass_go(uint32_t v)                /* ALGORITHM: 0 OFF, 1.. the bass part's pool (position v - 1) */
 {
     uint32_t n = pool_count(trk[CR_PART_BASS].eng_req % NENGINES);
@@ -5180,10 +5181,8 @@ static void cu_layer_knob(uint32_t l, uint32_t knob, int32_t s)   /* KNOB 1..4 (
             cr_post(CRE_BASS_VOICING, 0, 0, s);
             cu_trace("bass: knob 2 register %+d\n", (int)s);
         } else if (knob == 2) {                    /* SOUND */
-            v = (int32_t)cs.bass_sound + s;
-            if (cuf_n(1, trk[CR_PART_BASS].eng_req))   /* the favourites filter: off, then the bass part's favourites */
-                v = cuf_move(1, (int32_t)cs.bass_sound - 1, s, 0, 1) + 1;
-            cu_bass_go((uint32_t)(v < 0 ? 0 : v));
+            cu_sound_turn(1, s, 0);            /* (pabiz: on through the engines, OFF the low end, the last
+                                                * engine's last the high one) */
             cu_trace("bass: knob 3 sound %u\n", (unsigned)cs.bass_sound);
         } else {                                   /* LEVEL */
             v = trk[CR_PART_BASS].p[P_LEVEL];
@@ -6252,48 +6251,67 @@ static void cu_btn_release(uint32_t b)
     }
 }
 
-/* pabiz (0.46-hold-banks): PRESETS goes on through the engines, as if their pools were one list. Past the chord
- * engine's last preset comes the NEXT engine's first (in the order of the OPT + PRESETS picker: cu_engine_at), before
- * its first the PREVIOUS engine's last; after the last engine the first again. 00 INIT is not on the way (it stays in
- * the editor's browser, EDIT held + KNOB 1), nor is an engine with no preset. With the favourites filter on and
- * favourites of the chord part anywhere, only the engines that have some are on the way, and in each only its
- * favourites; with none anywhere, every preset as with the filter off. The engine changes as OPT + PRESETS changes
- * it (the place in the engine left is remembered: cs.pool_pos). OPT held + PRESETS: the engine picker, unchanged */
-static int cu_sound_fav_any(void)                 /* the filter is on and some engine has a chord favourite */
+/* pabiz (0.46-banks): PRESETS (the chord sound) and ALGORITHM (the bass sound) go on through the engines, as if their
+ * pools were one list. Past the engine's last preset comes the NEXT engine's first (in the order of the OPT + PRESETS
+ * picker: cu_engine_at), before its first the PREVIOUS engine's last. 00 INIT is not on the way (it stays in the
+ * editor's browser, EDIT held + KNOB 1), nor is an engine with no preset. With the favourites filter on and favourites
+ * of the part anywhere, only the engines that have some are on the way, and in each only its favourites; with none
+ * anywhere, every preset as with the filter off. The engine changes as OPT + PRESETS / ALGORITHM changes it (the place
+ * in the engine left is remembered: cs.pool_pos). Round: the chord part from the last engine to the first; the bass
+ * part has its OFF there, once (after the last engine's last, before the first engine's first), as it had OFF in front
+ * of its pool. wrap 0 (the BASS layer's SOUND): stopping at the ends instead, OFF the low one. OPT held + the knob: the
+ * engine picker, unchanged */
+static int cu_sound_fav_any(uint32_t part)        /* the filter is on and some engine has a favourite of the part */
 {
     uint32_t i, ne, any = 0;
     if (!crf_filter)
         return 0;
     cu_engine_at(0, &ne);
     for (i = 0; i < ne && !any; i++)
-        any = cuf_n(0, cu_engine_at(i, 0)) != 0u;
+        any = cuf_n(part, cu_engine_at(i, 0)) != 0u;
     return (int)any;
 }
-static int cu_sound_bank_ok(uint32_t e, int favs)   /* engine e is on PRESETS' way */
+static int cu_sound_bank_ok(uint32_t part, uint32_t e, int favs)   /* engine e is on the knob's way */
 {
     if (pool_count(e) < 2u)
         return 0;                                 /* (INIT alone: no preset) */
-    return !favs || cuf_n(0, e) != 0u;
+    return !favs || cuf_n(part, e) != 0u;
 }
-static int32_t cu_sound_edge(uint32_t e, int last, int favs)   /* the engine's first (last) place on PRESETS' way */
+static int32_t cu_sound_edge(uint32_t part, uint32_t e, int last, int favs)   /* the engine's first (last) place */
 {
     int32_t p;
-    if (favs && cuf_n(0, e)) {
+    if (favs && cuf_n(part, e)) {
         for (p = last ? 255 : 1; p > 0 && p < 256; p += last ? -1 : 1)
-            if (cuf_at(0, p))
+            if (cuf_at(part, p))
                 return p;
     }
     return last ? (int32_t)pool_count(e) - 1 : 1;
 }
-static void cu_sound_turn(int32_t s)
+/* s detents of the part's sound knob; wrap 0: stopping at the ends (the bass part only) */
+static void cu_sound_turn(uint32_t part, int32_t s, int wrap)
 {
-    uint32_t e = trk[CR_PART_CHORD].eng_req % NENGINES, e0 = e, ne, k, i;
-    int32_t pos = (int32_t)cs.sound, nx, r, dir = s > 0 ? 1 : -1;
-    int favs = cu_sound_fav_any();
+    uint32_t tk = part ? CR_PART_BASS : CR_PART_CHORD, e = trk[tk].eng_req % NENGINES, e0 = e, ne, k, i;
+    int32_t pos, nx, r, raw, dir = s > 0 ? 1 : -1;
+    int favs = cu_sound_fav_any(part), off = part && !cs.bass_sound;
+    pos = part ? (cs.bass_sound ? (int32_t)cs.bass_sound - 1 : 0) : (int32_t)cs.sound;
     cu_engine_at(0, &ne);
     for (k = (uint32_t)(s < 0 ? -s : s); k > 0; k--) {
-        if (favs && cuf_n(0, e)) {
-            nx = cuf_move(0, pos, dir, 0, 0);     /* (no wrap: stays at the ends) */
+        if (off) {                                /* the bass's OFF: on to the first engine's first, the last's last */
+            if (!wrap && dir < 0)
+                break;
+            for (i = 0; i < ne; i++) {
+                uint32_t x = cu_engine_at(dir > 0 ? i : ne - 1u - i, 0);
+                if (cu_sound_bank_ok(part, x, favs)) {
+                    e = x;
+                    break;
+                }
+            }
+            pos = cu_sound_edge(part, e, dir < 0, favs);
+            off = 0;
+            continue;
+        }
+        if (favs && cuf_n(part, e)) {
+            nx = cuf_move(part, pos, dir, 0, 0);  /* (no wrap: stays at the ends) */
             if (nx == pos)
                 nx = -1;
         } else {
@@ -6305,7 +6323,8 @@ static void cu_sound_turn(int32_t s)
             pos = nx;
             continue;
         }
-        /* past the engine's end: the next (previous) engine on the way; none other: this one, round */
+        /* past the engine's end: the next (previous) engine on the way; past the last (first) engine: the chord part
+         * round, the bass part OFF (wrap 0: the high end stays, the low end is OFF) */
         r = cu_engine_rank(e);
         if (r < 0 || !ne) {                       /* (not a picker engine: round in its own pool, as before) */
             uint32_t n = pool_count(e);
@@ -6313,20 +6332,45 @@ static void cu_sound_turn(int32_t s)
             continue;
         }
         for (i = 1; i <= ne; i++) {
-            uint32_t x = cu_engine_at((uint32_t)(((r + dir * (int32_t)i) % (int32_t)ne + (int32_t)ne) % (int32_t)ne), 0);
-            if (cu_sound_bank_ok(x, favs) || i == ne) {
+            uint32_t x;
+            raw = r + dir * (int32_t)i;
+            if (raw < 0 || raw >= (int32_t)ne) {
+                if (part && (wrap || dir < 0)) {
+                    off = 1;
+                    break;
+                }
+                if (!wrap) {
+                    i = ne + 1u;                  /* (the high end: stays) */
+                    break;
+                }
+            }
+            x = cu_engine_at((uint32_t)((raw % (int32_t)ne + (int32_t)ne) % (int32_t)ne), 0);
+            if (cu_sound_bank_ok(part, x, favs) || i == ne) {
                 e = x;
+                pos = cu_sound_edge(part, e, dir < 0, favs);
                 break;
             }
         }
-        pos = cu_sound_edge(e, dir < 0, favs);
+        if (i > ne)
+            break;
+    }
+    if (part && off) {
+        cu_bass_go(0);
+        return;
     }
     if (e != e0) {
-        cu_pos_sync();                            /* (the place in the engine left: remembered, as OPT + PRESETS) */
-        cu_pool_load(0, e, (uint32_t)pos);
-        cu_sends_to_fx();
-        cu_trace("sound: bank %s -> %s\n", ENGINES[e0]->name, ENGINES[e]->name);
-    } else
+        cu_pos_sync();                            /* (the place in the engine left: remembered, as OPT + the knob) */
+        cu_pool_load(part, e, (uint32_t)pos);
+        if (part) {
+            cs.bass_sound = (uint16_t)(pos + 1);
+            cs.bass_on = 1;
+            cr_post(CRE_BASS, 0, 0, cs.bass_on);
+        } else
+            cu_sends_to_fx();
+        cu_trace("sound: part %u bank %s -> %s\n", (unsigned)part, ENGINES[e0]->name, ENGINES[e]->name);
+    } else if (part)
+        cu_bass_go((uint32_t)pos + 1u);
+    else
         cu_sound_go((uint32_t)pos);
 }
 /* OPT held + PRESETS (docs/PRESETS.md; mock-up design/choralroot-fm1-preset-screens.png 2): the chord part's engine,
@@ -6723,19 +6767,14 @@ static void cu_knob(uint32_t role, int32_t s)
         break;
     case EN_PRESET:                                /* the chord part's sounds, on through the engines (pabiz,
                                                     * cu_sound_turn); OPT + PRESETS is still the engine picker */
-        cu_sound_turn(s);
+        cu_sound_turn(0, s, 1);
         cu_sound_popup(0);
         cu_trace("sound: part 0 %s pos %u %s\n", ENGINES[trk[CR_PART_CHORD].eng_req % NENGINES]->name,
                  (unsigned)cs.sound, psnd[0].name);
         break;
-    case EN_ALGO:                                  /* OFF, then the bass part's engine's pool, wrapping */
-        {
-            int32_t n = (int32_t)pool_count(trk[CR_PART_BASS].eng_req % NENGINES) + 1;
-            v = ((int32_t)cs.bass_sound + s % n + n) % n;
-            if (cuf_n(1, trk[CR_PART_BASS].eng_req))   /* the favourites filter: OFF, then the bass part's favourites */
-                v = cuf_move(1, (int32_t)cs.bass_sound - 1, s, 1, 1) + 1;
-        }
-        cu_bass_go((uint32_t)v);
+    case EN_ALGO:                                  /* the bass part's sounds, on through the engines, OFF once
+                                                    * round (pabiz, cu_sound_turn); OPT + ALGORITHM: the picker */
+        cu_sound_turn(1, s, 1);
         cu_sound_popup(1);
         cu_trace("sound: part 1 pos %u %s\n", (unsigned)cs.bass_sound, cs.bass_sound ? psnd[1].name : "off");
         break;

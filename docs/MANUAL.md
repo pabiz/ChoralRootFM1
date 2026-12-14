@@ -104,7 +104,8 @@ and `Hold OPT to change engine`. To change the engine, hold **OPT** (printed GLO
 (FM6, FM TONE, VA, CZ-1, P5, WHEEL and, from 0.24-beta2, GRAIN). Let go of OPT and the engine you stopped on is loaded.
 (0.46-banks) PRESETS also goes on into the next engine by itself: past an engine's last preset comes the next engine's
 first, before its first the previous engine's last, and after GRAIN FM6 again. `00 INIT` is not on the way (the sound
-editor's browser still has it).
+editor's browser still has it). ALGORITHM does the same for the bass sound (0.46-banks2), with `00 off` once, between
+the last engine and the first.
 
 **Add the bass.** Tap **BASS** (printed ENV). A bass note now plays under every chord, and `Bass` shows at the top
 right. ALGORITHM changes the bass sound. Tap BASS again to switch it off.
@@ -1541,7 +1542,8 @@ in orange, the place big under it, and the sound's name. The stripes are the pre
 one): none is lit on INIT, all of them on the last preset, so they show how many there are and where you are. A
 small square after the name marks a factory preset you have saved over. The bottom line says how to get to another
 engine: `Hold OPT to change engine` (hold OPT, printed GLO, and turn PRESETS). **ALGORITHM** does the same for the
-bass, with `00 off` in front of the pool; its read-out is all orange and its bottom line is the same,
+bass (0.46-banks2: on through the engines too, `00 off` once, after the last engine's last and before the first
+engine's first; the BASS layer's Sound knob the same, stopping at `00 off` and at the last engine's last); its read-out is all orange and its bottom line is the same,
 `Hold OPT to change engine` (hold OPT and turn ALGORITHM: the bass part's engine). The line is there wherever
 holding OPT does change the engine, which from 0.19 includes the layers. Where it does not (the PLAY menu, the sound
 editor's picker, the save dialog, and for the chord sound the sound editor) the bottom line is the engine and the
